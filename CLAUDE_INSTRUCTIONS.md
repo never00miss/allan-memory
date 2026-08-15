@@ -86,10 +86,18 @@ remember({
 ```
 
 **Always set `source_file`** when the memory describes code — without it the memory can never be
-freshness-checked or refreshed.
+freshness-checked or refreshed. `file` and `func` memories are **rejected** without one.
 
-**A memory must say something the name alone doesn't.** If the summary is just the identifier
-restated ("A component for displaying a page header"), don't write it.
+**A memory must say something the name alone doesn't.** A summary that just restates the identifier
+("A component for displaying a page header") is **rejected**. Say what it does, what it takes, and
+what it calls: `"returns false when usage exceeds limit | calls fetchQuotaLimitFromService"`.
+
+Both rules are enforced at write time — `remember()` throws and names the rule it hit.
+
+**Relations are derived from what you store**, not guessed: `contains` (a func's `source_file`),
+`imports` (a file's `deps:`), `calls` (the extractor's `calls` field), `handled_by` (line-range
+overlap). Both endpoints must already be stored memories, so accurate `source_file` and `deps:` are
+what build the graph.
 
 **Use a stable `group_id`** — the repo name in kebab-case, never the current directory name.
 

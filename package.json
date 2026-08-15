@@ -1,6 +1,6 @@
 {
   "name": "allan-mcp-memory-code",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Persistent knowledge graph memory for AI coding assistants. Runs 100% offline with Docker.",
   "main": "dist/index.js",
   "bin": {
