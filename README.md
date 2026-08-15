@@ -265,19 +265,35 @@ claude mcp remove allan-memory
 |------|-------------|
 | `register_project` | Register project root for path resolution and freshness |
 | `remember` | Store a memory with structured fields (type, scope, content) |
-| `recall` | Search with inline freshness (check `freshness.stale` on results!) |
+| `recall` | Search stored memory; returns compact text lines with staleness inline |
 | `relate` | Find relationships between entities |
 | `list` | Enumerate stored entities by type |
-| `refresh` | Re-extract entities from a file (use when recall returns stale) |
+| `refresh` | Re-extract entities from a file (use when recall marks a hit STALE) |
 
-<details><summary>Legacy Tools (backward compat)</summary>
+`recall` returns text, not JSON — one block per hit:
 
-| Tool | Description |
-|------|-------------|
-| `add_memory` | Store knowledge (name, content, group_id) |
-| `search_nodes` | Search entities by query |
-| `search_facts` | Search relationships by query |
-| `regenerate_file` | Auto-extract entities from a source file |
+```
+2 hits · my-app
+
+func  AuthService.login  src/services/auth.js:45-89
+  login(email, pass) → User|null | validates creds, calls hashPass()
+
+file  src/config.js  STALE: file changed since stored → refresh({file_path:"src/config.js"})
+  purpose: env config loader | exports: loadConfig()
+```
+
+No marker means fresh. `STALE:` prints the exact `refresh()` call that clears it. `GONE:` means the
+source file no longer exists. Memories with no `source_file` are never marked stale — they have
+nothing to go stale against — but show an `(aged 82d)` hint once they get old.
+
+<details><summary>Removed in v2.1</summary>
+
+`add_memory`, `search_nodes`, and `search_facts` are gone. They were unadvertised since v2, and
+`add_memory`'s episode extraction shredded single facts into one `note` per identifier (one per npm
+dependency, one per exported name), which is what filled stores with entries like
+`react-router-dom — "A library for client-side routing in React applications."`
+
+Use `remember` — it writes exactly one entity — and `recall` / `relate` to read.
 
 </details>
 
@@ -328,13 +344,13 @@ To make Claude use memory tools automatically, use these phrases:
 
 | Phrase in Prompt | Triggers |
 |------------------|----------|
-| "Check your memory first..." | `search_nodes` before answering |
-| "What do you remember about...?" | `search_nodes` |
-| "Remember this for later..." | `add_memory` |
-| "Search your knowledge of..." | `search_nodes` |
-| "What patterns have you seen in...?" | `search_facts` |
-| "Store this insight..." | `add_memory` |
-| "Before answering, check if..." | `search_nodes` |
+| "Check your memory first..." | `recall` before answering |
+| "What do you remember about...?" | `recall` |
+| "Remember this for later..." | `remember` |
+| "Search your knowledge of..." | `recall` |
+| "What patterns have you seen in...?" | `relate` |
+| "Store this insight..." | `remember` |
+| "Before answering, check if..." | `recall` |
 
 #### Example Prompts:
 ```

@@ -1,25 +1,28 @@
 # Allan Memory - Claude Code Instructions (v2)
 
-Copy this content to your `~/.claude/CLAUDE.md` file to enable knowledge graph memory.
+Copy the section below into your `~/.claude/CLAUDE.md` to enable knowledge graph memory.
 
 ---
 
-## Knowledge Graph (Allan Memory v2)
+# Allan Memory (MCP, v2)
 
-You have persistent knowledge graph memory via MCP. Key feature: **INLINE FRESHNESS** on search results.
+Persistent project memory via MCP. Six tools: `register_project`, `recall`, `remember`, `refresh`,
+`list`, `relate`.
 
-### Tools
+## Recall First
 
-| Tool | Purpose |
-|------|---------|
-| `register_project` | Register project root (call once per project) |
-| `remember` | Store memory with structured fields |
-| `recall` | Search with inline freshness |
-| `relate` | Find relationships |
-| `list` | Enumerate by type |
-| `refresh` | Re-extract from stale file |
+**BEFORE** using Grep, Glob, Read, `ls`, `find`, or `cat`:
 
-### Start of Session
+1. Call `recall({ query: "...", group_id: "[project]" })` FIRST
+2. Hits found? → use them, skip the file operations
+3. No hits? → explore with file tools → `remember` what you learned → answer
+
+```
+❌ WRONG: Grep → Read → answer
+✅ RIGHT: recall → (if empty) Grep/Read → remember → answer
+```
+
+## Start of Session
 
 ```
 register_project({
@@ -28,99 +31,102 @@ register_project({
 })
 ```
 
-### Before Reading Files
+## Reading recall output
 
-**ALWAYS** call `recall` before `grep_search`, `file_search`, or `read_file`:
+`recall` returns compact text lines, not JSON. One block per hit:
 
 ```
-recall({ query: "auth login", group_id: "my-project" })
+2 hits · my-app
+
+func  AuthService.login  src/services/auth.js:45-89
+  login(email, pass) → User|null | validates creds, calls hashPass()
+
+file  src/config.js  STALE: file changed since stored → refresh({file_path:"src/config.js"})
+  purpose: env config loader | exports: loadConfig()
 ```
 
-**Check `freshness.stale` on each result:**
-- `false` → Trust the memory
-- `true` → File was modified → Call `refresh` first
+- **No marker = fresh.** Trust it, don't re-read the file.
+- **`STALE:`** the file changed after the memory was written. Run the exact `refresh()` call printed
+  on the line, then trust the result.
+- **`GONE:`** the source file no longer exists — the memory describes deleted or moved code.
+- **`(aged 82d)`** a hint on a memory with no file behind it. Not stale; memories without a
+  `source_file` have nothing to go stale against.
+- **`[group: other-proj]`** the hit came from a different project than you asked for.
 
-### After Understanding Code
+## Remember After Read
 
 ```
 remember({
   group_id: "my-project",
-  type: "func",           // file|func|api|arch|pattern|task|debug|note|index
-  scope: "AuthService.login",
-  content: "func: login(email, pass) → User | validates creds, returns JWT",
-  source_file: "src/services/auth.js",  // optional, enables freshness
-  source_lines: [45, 89]                // optional
+  type: "file",                          // file|func|api|arch|pattern|task|debug|note|index
+  scope: "src/services/auth.js",
+  content: "purpose: auth service | exports: login(), logout() | deps: jwt, redis",
+  source_file: "src/services/auth.js",   // ← always, when the memory is about code
+  source_lines: [45, 89]                 // optional
 })
 ```
 
-### When Results Are Stale
+## Write Discipline
+
+**One fact per memory, one memory per fact.** The anti-pattern, all from a single change:
 
 ```
-refresh({
-  file_path: "src/services/auth.js",
-  group_id: "my-project"
-})
+❌ note logoTransparent          "An export from the logo_transparent.png file"
+❌ note ./logo_transparent.png   "The source image file for the logoTransparent export"
+❌ note src/Assets/index.js      "The file where logoTransparent is exported"
+
+✅ note vyber-customer-frontend/Assets/logoTransparent  (source_file: src/Assets/index.js)
+   "Added logoTransparent export (from logo_transparent.png) to src/Assets/index.js.
+    Used by CBrandPanel.web.js with CSS filter brightness(0) invert(1). Why: user
+    wanted a transparent logo, not logo.png."
 ```
 
-### List What's Stored
+**Always set `source_file`** when the memory describes code — without it the memory can never be
+freshness-checked or refreshed.
+
+**A memory must say something the name alone doesn't.** If the summary is just the identifier
+restated ("A component for displaying a page header"), don't write it.
+
+**Use a stable `group_id`** — the repo name in kebab-case, never the current directory name.
+
+## When Results Are Stale
+
+```
+refresh({ file_path: "src/services/auth.js", group_id: "my-project" })
+```
+
+## List What's Stored
 
 ```
 list({ group_id: "my-project", type: "file" })
 ```
 
-### Entity Types
+## Entity Types
 
 | Type | Use For |
 |------|---------|
 | `file` | File summary |
 | `func` | Function signature |
 | `api` | API endpoint |
-| `arch` | Architecture |
+| `arch` | Architecture / decision |
 | `pattern` | Code pattern |
 | `task` | Task summary |
 | `debug` | Debug session |
 | `note` | General note |
 | `index` | Project overview |
 
-### When to Write
+## Content Guidelines
 
-| Action | type | scope |
-|--------|------|-------|
-| Read file | file | path |
-| Read function | func | Class.method |
-| Debug issue | debug | symptom |
-| Make decision | arch | topic |
-| Complete task | task | what |
-
-### Content Guidelines
-
-- Max 5 lines
+- Max 5 lines; split into separate memories if longer
 - Subject + verb + object
-- Include identifiers (paths, names)
-- Drop filler ("I discovered", "The code")
+- Include identifiers (paths, names, routes, line numbers)
+- Drop filler ("I discovered", "This file contains")
+- For `debug`/`task`, always include the root cause and the gotcha, not just the fix
 
-### Example Session
+## Don't Save
 
-```
-// 1. Register project
-register_project({ group_id: "my-app", project_root: "/Users/me/my-app" })
-
-// 2. Search before reading
-recall({ query: "authentication", group_id: "my-app" })
-→ [{ type: "func", scope: "auth.js@login", freshness: { stale: false } }]
-
-// 3. If stale, refresh
-refresh({ file_path: "src/auth.js", group_id: "my-app" })
-
-// 4. Remember new understanding
-remember({
-  group_id: "my-app",
-  type: "func",
-  scope: "UserService.create",
-  content: "func: create(data) → User | validates, hashes pass, saves to DB",
-  source_file: "src/services/user.js"
-})
-
-// 5. List what's stored
-list({ group_id: "my-app" })
-```
+- Third-party packages or framework docs (`react-router-dom`, `nodemon`) — anything derivable
+  from `package.json` is not project knowledge
+- Identifiers restated as prose
+- Anything the repo already records (git history, file structure)
+- Trivia, duplicates, secrets
