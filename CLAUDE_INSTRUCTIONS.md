@@ -35,23 +35,27 @@ register_project({
 
 `recall` returns compact text lines, not JSON. One block per hit:
 
+Each block is `type  scope  [file[:lines]]  age  [marker]`, then the summary indented below:
+
 ```
 2 hits · my-app
 
-func  AuthService.login  src/services/auth.js:45-89
+func  AuthService.login  src/services/auth.js:45-89  3h
   login(email, pass) → User|null | validates creds, calls hashPass()
 
-file  src/config.js  STALE: file changed since stored → refresh({file_path:"src/config.js"})
+file  src/config.js  2d  STALE → refresh({file_path:"src/config.js"})
   purpose: env config loader | exports: loadConfig()
 ```
 
+- **The bare duration** (`3h`, `2d`, `2mo`) is how long ago the memory was written. Old is not
+  wrong — it's context for judging whether a memory predates the work you're looking at.
 - **No marker = fresh.** Trust it, don't re-read the file.
-- **`STALE:`** the file changed after the memory was written. Run the exact `refresh()` call printed
-  on the line, then trust the result.
-- **`GONE:`** the source file no longer exists — the memory describes deleted or moved code.
-- **`(aged 82d)`** a hint on a memory with no file behind it. Not stale; memories without a
-  `source_file` have nothing to go stale against.
-- **`[group: other-proj]`** the hit came from a different project than you asked for.
+- **`STALE →`** the file changed after the memory was written. Run the exact `refresh()` call
+  printed on the line, then trust the result.
+- **`GONE`** the source file no longer exists — the memory describes moved or deleted code.
+- **`── project-name ──`** headings appear when a query isn't scoped to one `group_id` and hits span
+  projects. Use the project a hit sits under as the `group_id` for follow-ups.
+- **`[group: other-proj]`** on a scoped query means the hit came from a different project.
 
 ## Remember After Read
 

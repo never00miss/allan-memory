@@ -275,16 +275,20 @@ claude mcp remove allan-memory
 ```
 2 hits · my-app
 
-func  AuthService.login  src/services/auth.js:45-89
+func  AuthService.login  src/services/auth.js:45-89  3h
   login(email, pass) → User|null | validates creds, calls hashPass()
 
-file  src/config.js  STALE: file changed since stored → refresh({file_path:"src/config.js"})
+file  src/config.js  2d  STALE → refresh({file_path:"src/config.js"})
   purpose: env config loader | exports: loadConfig()
 ```
 
-No marker means fresh. `STALE:` prints the exact `refresh()` call that clears it. `GONE:` means the
-source file no longer exists. Memories with no `source_file` are never marked stale — they have
-nothing to go stale against — but show an `(aged 82d)` hint once they get old.
+Each block is `type  scope  [file[:lines]]  age  [marker]` with the summary indented below. The bare
+duration is how long ago the memory was written. No marker means fresh. `STALE →` prints the exact
+`refresh()` call that clears it; `GONE` means the source file no longer exists. Memories with no
+`source_file` are never marked stale — they have nothing to go stale against.
+
+Unscoped queries that span projects are split under `── project-name ──` headings, so every hit
+carries the project it belongs to.
 
 <details><summary>Removed in v2.1</summary>
 
